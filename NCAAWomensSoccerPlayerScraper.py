@@ -229,6 +229,9 @@ def main():
         )
         page = context.new_page()
 
+        print("Waiting 10 seconds before starting...")
+        time.sleep(10)
+
         for i, url in enumerate(match_urls):
             print(f"[{i+1}/{len(match_urls)}] Processing {url}")
             try:
