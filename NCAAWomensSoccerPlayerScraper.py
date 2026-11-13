@@ -229,9 +229,6 @@ def main():
         )
         page = context.new_page()
 
-        print("Waiting 10 seconds before starting...")
-        time.sleep(10)
-
         for i, url in enumerate(match_urls):
             print(f"[{i+1}/{len(match_urls)}] Processing {url}")
             try:
@@ -245,7 +242,11 @@ def main():
             except Exception as e:
                 print(f"  Error: {e}")
 
-            time.sleep(5)
+            if i == 0:
+                print("Waiting 20 seconds after first team...")
+                time.sleep(20)
+            else:
+                time.sleep(5)
 
         browser.close()
 
