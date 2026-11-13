@@ -233,18 +233,32 @@ def main():
             print(f"[{i+1}/{len(match_urls)}] Processing {url}")
             if i == 0:
                 print("  Waiting 20 extra seconds for interstitial on first request...")
-            try:
-                result = process_team(page, url, season, extra_wait=20 if i == 0 else 0)
-                if result is not None and not result.empty:
-                    all_players.append(result)
-                    team_name = result["team"].iloc[0]
-                    print(f"  Fetching {team_name} ({len(result)} players)")
-                else:
-                    print(f"  Skipped (no data)")
-            except Exception as e:
-                print(f"  Error: {e}")
 
-            time.sleep(5)
+            result = None
+            for attempt in range(2):
+                try:
+                    result = process_team(page, url, season, extra_wait=20 if i == 0 else 0)
+                except Exception as e:
+                    print(f"  Error: {e}")
+                    result = None
+                if result is not None and not result.empty:
+                    break
+                if attempt == 0:
+                    print("  No data — possible rate limit, waiting 30s and retrying...")
+                    time.sleep(30)
+
+            if result is not None and not result.empty:
+                all_players.append(result)
+                team_name = result["team"].iloc[0]
+                print(f"  Fetching {team_name} ({len(result)} players)")
+            else:
+                print(f"  Skipped (no data)")
+
+            if (i + 1) % 20 == 0:
+                print("  Pausing 30 seconds to avoid rate limiting...")
+                time.sleep(30)
+            else:
+                time.sleep(5)
 
         browser.close()
 
