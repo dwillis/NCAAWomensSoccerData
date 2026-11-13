@@ -245,7 +245,7 @@ def main():
             except Exception as e:
                 print(f"  Error: {e}")
 
-            time.sleep(1)
+            time.sleep(5)
 
         browser.close()
 
