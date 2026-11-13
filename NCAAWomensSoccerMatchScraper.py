@@ -6,6 +6,7 @@
 # ]
 # ///
 
+import os
 import sys
 import time
 import re
@@ -254,14 +255,26 @@ def main():
     urls_file = f"url_csvs/ncaa_womens_soccer_teamurls_{season}.csv"
     output_file = f"data/ncaa_womens_soccer_matchstats_{season}.csv"
 
+    done_ids = set()
+    file_exists = os.path.exists(output_file)
+    if file_exists:
+        try:
+            done_ids = set(pd.read_csv(output_file, usecols=["team_id"])["team_id"].astype(str))
+            print(f"Found {len(done_ids)} teams already in {output_file}, will skip them")
+        except Exception as e:
+            print(f"Could not read existing output file ({e}), starting fresh")
+            file_exists = False
+
     print(f"Reading URLs from {urls_file}")
     urls_df = pd.read_csv(urls_file)
     urls = urls_df.iloc[:, 2].tolist()  # matchstatsurl is 3rd column
     if limit:
         urls = urls[:limit]
+    if done_ids:
+        urls = [u for u in urls if extract_team_id(u) not in done_ids]
     print(f"Processing {len(urls)} teams")
 
-    all_matches = []
+    total_written = 0
 
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -296,9 +309,11 @@ def main():
                     time.sleep(30)
 
             if result is not None and not result.empty:
-                all_matches.append(result)
                 team_name = result["team"].iloc[0]
                 print(f"  Adding {team_name} ({len(result)} matches)")
+                result.to_csv(output_file, mode="a", index=False, header=not file_exists)
+                file_exists = True
+                total_written += len(result)
             else:
                 print(f"  Skipped (no data)")
 
@@ -310,12 +325,10 @@ def main():
 
         browser.close()
 
-    if all_matches:
-        final = pd.concat(all_matches, ignore_index=True).drop_duplicates()
-        final.to_csv(output_file, index=False)
-        print(f"\nWrote {len(final)} matches to {output_file}")
+    if total_written:
+        print(f"\nWrote {total_written} matches to {output_file}")
     else:
-        print("\nNo data collected!")
+        print("\nNo new data collected!")
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@
 # ]
 # ///
 
+import os
 import sys
 import time
 import re
@@ -15,6 +16,13 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT_URL = "https://stats.ncaa.org"
+
+
+def extract_team_id(url):
+    """Extract org_id from the URL query parameters."""
+    parsed = urlparse(url)
+    params = parse_qs(parsed.query)
+    return params.get("org_id", [None])[0]
 
 
 def clean_value(val):
@@ -205,15 +213,27 @@ def main():
     urls_file = f"url_csvs/ncaa_womens_soccer_teamurls_{season}.csv"
     output_file = f"data/ncaa_womens_soccer_playerstats_{season}.csv"
 
+    done_ids = set()
+    file_exists = os.path.exists(output_file)
+    if file_exists:
+        try:
+            done_ids = set(pd.read_csv(output_file, usecols=["team_id"])["team_id"].astype(str))
+            print(f"Found {len(done_ids)} teams already in {output_file}, will skip them")
+        except Exception as e:
+            print(f"Could not read existing output file ({e}), starting fresh")
+            file_exists = False
+
     print(f"Reading URLs from {urls_file}")
     urls_df = pd.read_csv(urls_file)
     # Use matchstatsurl (column 3) since playerstatsurl format is broken
     match_urls = urls_df.iloc[:, 2].tolist()
     if limit:
         match_urls = match_urls[:limit]
+    if done_ids:
+        match_urls = [u for u in match_urls if extract_team_id(u) not in done_ids]
     print(f"Processing {len(match_urls)} teams")
 
-    all_players = []
+    total_written = 0
 
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -248,9 +268,12 @@ def main():
                     time.sleep(30)
 
             if result is not None and not result.empty:
-                all_players.append(result)
+                result = result.dropna(how="all").dropna(subset=["full_name"])
                 team_name = result["team"].iloc[0]
                 print(f"  Fetching {team_name} ({len(result)} players)")
+                result.to_csv(output_file, mode="a", index=False, header=not file_exists)
+                file_exists = True
+                total_written += len(result)
             else:
                 print(f"  Skipped (no data)")
 
@@ -262,13 +285,10 @@ def main():
 
         browser.close()
 
-    if all_players:
-        final = pd.concat(all_players, ignore_index=True)
-        final = final.dropna(how="all").dropna(subset=["full_name"])
-        final.to_csv(output_file, index=False)
-        print(f"\nWrote {len(final)} players to {output_file}")
+    if total_written:
+        print(f"\nWrote {total_written} players to {output_file}")
     else:
-        print("\nNo data collected!")
+        print("\nNo new data collected!")
 
 
 if __name__ == "__main__":
