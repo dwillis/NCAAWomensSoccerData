@@ -55,7 +55,7 @@ def to_numeric(val):
         return float("nan")
 
 
-def process_team(page, match_url, season):
+def process_team(page, match_url, season, extra_wait=0):
     """Navigate to match page, find team stats link, scrape player stats."""
 
     # Extract org_id from match URL
@@ -66,7 +66,7 @@ def process_team(page, match_url, season):
     # Load the match stats page first (this URL format works)
     try:
         page.goto(match_url, timeout=30000)
-        time.sleep(2)
+        time.sleep(2 + extra_wait)
     except Exception as e:
         print(f"  Error loading match page: {e}")
         return None
@@ -231,8 +231,10 @@ def main():
 
         for i, url in enumerate(match_urls):
             print(f"[{i+1}/{len(match_urls)}] Processing {url}")
+            if i == 0:
+                print("  Waiting 20 extra seconds for interstitial on first request...")
             try:
-                result = process_team(page, url, season)
+                result = process_team(page, url, season, extra_wait=20 if i == 0 else 0)
                 if result is not None and not result.empty:
                     all_players.append(result)
                     team_name = result["team"].iloc[0]
@@ -242,11 +244,7 @@ def main():
             except Exception as e:
                 print(f"  Error: {e}")
 
-            if i == 0:
-                print("Waiting 20 seconds after first team...")
-                time.sleep(20)
-            else:
-                time.sleep(5)
+            time.sleep(5)
 
         browser.close()
 

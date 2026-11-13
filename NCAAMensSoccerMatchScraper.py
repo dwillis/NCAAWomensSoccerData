@@ -85,13 +85,13 @@ def parse_matches(page):
     return df
 
 
-def process_team(page, url):
+def process_team(page, url, extra_wait=0):
     """Process a single team page and return a DataFrame of match stats."""
     team_id = extract_team_id(url)
 
     try:
         page.goto(url, timeout=30000)
-        time.sleep(2)
+        time.sleep(2 + extra_wait)
     except Exception as e:
         print(f"  Error loading page: {e}")
         return None
@@ -279,8 +279,10 @@ def main():
 
         for i, url in enumerate(urls):
             print(f"[{i+1}/{len(urls)}] Processing {url}")
+            if i == 0:
+                print("  Waiting 20 extra seconds for interstitial on first request...")
             try:
-                result = process_team(page, url)
+                result = process_team(page, url, extra_wait=20 if i == 0 else 0)
                 if result is not None and not result.empty:
                     all_matches.append(result)
                     team_name = result["team"].iloc[0]
@@ -290,11 +292,7 @@ def main():
             except Exception as e:
                 print(f"  Error: {e}")
 
-            if i == 0:
-                print("Waiting 20 seconds after first team...")
-                time.sleep(20)
-            else:
-                time.sleep(5)
+            time.sleep(5)
 
         browser.close()
 
