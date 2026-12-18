@@ -1,15 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
-name = "ncaawomenssoccerdata"
-version = "0.1.0"
-description = "Add your description here"
+name = "ncaasoccerdata"
+version = "0.3.0"
+description = "NCAA women's and men's soccer team directory, roster and game fetching from team sites"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 dependencies = [
-    "ncaa-stats-py",
-    "pandas>=3.0.2",
-    "playwright>=1.58.0",
-    "requests>=2.34.2",
+    "beautifulsoup4>=4.12",
+    "requests>=2.32",
+    "sqlite-utils>=3.38",
+    "playwright>=1.52",
 ]
 
-[tool.uv.sources]
-ncaa-stats-py = { git = "https://github.com/Sports-Roster-Data/ncaa_stats_py.git" }
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+ncaa-soccer = "ncaa_soccer.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ncaa_soccer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
